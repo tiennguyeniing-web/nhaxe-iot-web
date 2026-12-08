@@ -4,127 +4,239 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nhà Xe Thông Minh IoT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <!-- Firebase Compat SDK (chỉ cần Database URL) -->
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
   <div class="container">
     <!-- Header -->
     <header class="header">
-      <div class="header-left">
-        <h1>🚗 Nhà Xe Thông Minh IoT</h1>
-        <p class="subtitle">Giám sát &amp; điều khiển từ xa qua Internet (Firebase Realtime)</p>
+      <div class="brand">
+        <div class="brand-logo">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
+            <circle cx="7" cy="17" r="2"/>
+            <path d="M9 17h6"/>
+            <circle cx="17" cy="17" r="2"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Nhà Xe Thông Minh</h1>
+          <p class="subtitle">Hệ thống giám sát &amp; điều khiển IoT thời gian thực</p>
+        </div>
       </div>
+
       <div class="header-right">
-        <span id="connectionBadge" class="badge badge-offline">● Đang kết nối...</span>
-        <span id="rtcClock" class="clock">--:--:--</span>
-        <button id="btnSettings" class="btn btn-icon" title="Cấu hình Firebase URL">⚙️</button>
+        <div id="connectionBadge" class="status-pill pill-offline">
+          <span class="dot"></span>
+          <span id="connectionText">Đang kết nối...</span>
+        </div>
+        <div class="clock-chip">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span id="rtcClock">--:--:--</span>
+        </div>
+        <button id="btnSettings" class="btn-icon" title="Cấu hình Firebase URL">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
       </div>
     </header>
 
-    <!-- Cảnh báo chưa cấu hình Firebase -->
+    <!-- Thông báo chưa cấu hình -->
     <div id="configBanner" class="banner banner-info hidden">
-      <span>Chưa cấu hình link Firebase Realtime Database. Bấm nút <strong>⚙️</strong> ở góc trên để dán link Firebase của bạn.</span>
+      <span>Chưa cấu hình link Firebase Realtime Database. Bấm biểu tượng cài đặt ở góc trên để dán link Firebase của bạn.</span>
     </div>
 
-    <!-- Cảnh báo xe chui rào -->
-    <div id="alertBanner" class="banner banner-danger hidden">
-      <span class="alert-icon">🚨</span>
-      <span id="alertText">PHÁT HIỆN XE CHUI RÀO!</span>
-    </div>
-
-    <!-- Thống kê nhanh -->
+    <!-- 3 Thẻ thống kê KPI -->
     <section class="stats-grid">
-      <div class="card stat-card">
-        <div class="stat-label">Chỗ trống</div>
+      <div class="glass-card stat-card stat-green">
+        <div class="stat-top">
+          <span class="stat-label">Chỗ còn trống</span>
+          <span class="stat-badge">Tổng 2 ô</span>
+        </div>
         <div class="stat-value" id="statEmpty">-- / 2</div>
+        <div class="progress-track">
+          <div id="capacityBar" class="progress-fill" style="width: 0%"></div>
+        </div>
       </div>
-      <div class="card stat-card">
-        <div class="stat-label">Xe trong bãi</div>
+
+      <div class="glass-card stat-card stat-blue">
+        <div class="stat-top">
+          <span class="stat-label">Xe đang đỗ</span>
+          <span class="stat-badge">Cảm biến IR</span>
+        </div>
         <div class="stat-value" id="statCars">--</div>
+        <div class="stat-sub" id="statParkingText">Đang chờ dữ liệu...</div>
       </div>
-      <div class="card stat-card">
-        <div class="stat-label">Thẻ hợp lệ</div>
+
+      <div class="glass-card stat-card stat-purple">
+        <div class="stat-top">
+          <span class="stat-label">Thẻ đang trong bãi</span>
+          <span class="stat-badge">RFID</span>
+        </div>
         <div class="stat-value" id="statCards">--</div>
-      </div>
-      <div class="card stat-card">
-        <div class="stat-label">An ninh</div>
-        <div class="stat-value stat-small" id="statSecurity">--</div>
+        <div class="stat-sub">Thẻ đã quẹt vào hợp lệ</div>
       </div>
     </section>
 
-    <!-- Khu vực chính: Sơ đồ bãi + Điều khiển & LCD -->
+    <!-- Khu vực chính -->
     <section class="main-grid">
-      <!-- Sơ đồ bãi đỗ -->
-      <div class="card">
-        <h2 class="card-title">Sơ đồ bãi đỗ</h2>
-        <div class="slots-grid">
-          <div id="slot1Card" class="slot-box slot-empty">
-            <div class="slot-header">Vị trí P1</div>
-            <div class="slot-icon" id="slot1Icon">🅿️</div>
-            <div class="slot-status" id="slot1Status">Đang tải...</div>
+      <!-- Sơ đồ bãi đỗ trực quan -->
+      <div class="glass-card">
+        <div class="card-head">
+          <h2>Sơ đồ bãi đỗ xe</h2>
+          <div class="legend">
+            <span class="legend-item"><i class="lg-dot lg-free"></i>Trống</span>
+            <span class="legend-item"><i class="lg-dot lg-busy"></i>Có xe</span>
           </div>
-          <div id="slot2Card" class="slot-box slot-empty">
-            <div class="slot-header">Vị trí P2</div>
-            <div class="slot-icon" id="slot2Icon">🅿️</div>
-            <div class="slot-status" id="slot2Status">Đang tải...</div>
+        </div>
+
+        <div class="parking-lot">
+          <div class="lot-lane">LÀN XE DI CHUYỂN</div>
+          <div class="slots-grid">
+            <!-- Slot P1 -->
+            <div id="slot1Card" class="parking-slot is-free">
+              <div class="slot-top">
+                <span class="slot-name">P1</span>
+                <span class="slot-led"></span>
+              </div>
+              <div class="slot-visual">
+                <svg class="car-svg" viewBox="0 0 64 110" fill="none">
+                  <rect x="8" y="8" width="48" height="94" rx="14" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="3"/>
+                  <rect x="14" y="24" width="36" height="22" rx="5" fill="currentColor" fill-opacity="0.5"/>
+                  <rect x="16" y="70" width="32" height="16" rx="4" fill="currentColor" fill-opacity="0.4"/>
+                  <rect x="13" y="10" width="10" height="4" rx="2" fill="#fef08a"/>
+                  <rect x="41" y="10" width="10" height="4" rx="2" fill="#fef08a"/>
+                  <rect x="13" y="96" width="10" height="4" rx="2" fill="#f87171"/>
+                  <rect x="41" y="96" width="10" height="4" rx="2" fill="#f87171"/>
+                </svg>
+                <div class="free-mark">P</div>
+              </div>
+              <div class="slot-label" id="slot1Status">CÒN TRỐNG</div>
+            </div>
+
+            <!-- Slot P2 -->
+            <div id="slot2Card" class="parking-slot is-free">
+              <div class="slot-top">
+                <span class="slot-name">P2</span>
+                <span class="slot-led"></span>
+              </div>
+              <div class="slot-visual">
+                <svg class="car-svg" viewBox="0 0 64 110" fill="none">
+                  <rect x="8" y="8" width="48" height="94" rx="14" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="3"/>
+                  <rect x="14" y="24" width="36" height="22" rx="5" fill="currentColor" fill-opacity="0.5"/>
+                  <rect x="16" y="70" width="32" height="16" rx="4" fill="currentColor" fill-opacity="0.4"/>
+                  <rect x="13" y="10" width="10" height="4" rx="2" fill="#fef08a"/>
+                  <rect x="41" y="10" width="10" height="4" rx="2" fill="#fef08a"/>
+                  <rect x="13" y="96" width="10" height="4" rx="2" fill="#f87171"/>
+                  <rect x="41" y="96" width="10" height="4" rx="2" fill="#f87171"/>
+                </svg>
+                <div class="free-mark">P</div>
+              </div>
+              <div class="slot-label" id="slot2Status">CÒN TRỐNG</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Điều khiển Barie + Màn hình LCD -->
-      <div class="card">
-        <h2 class="card-title">Điều khiển Barie từ xa</h2>
+      <!-- Điều khiển Barie & Màn hình LCD -->
+      <div class="glass-card control-panel">
+        <div class="card-head">
+          <h2>Điều khiển cổng từ xa</h2>
+        </div>
+
         <div class="barrier-grid">
-          <div class="barrier-item">
-            <div class="barrier-info">
-              <span class="barrier-name">Cổng Vào</span>
-              <span id="barrierInStatus" class="pill pill-closed">ĐÓNG</span>
+          <!-- Cổng vào -->
+          <div id="barrierInCard" class="barrier-card">
+            <div class="barrier-top">
+              <span class="barrier-title">Cổng Vào</span>
+              <span id="barrierInStatus" class="state-chip chip-closed">ĐÓNG</span>
+            </div>
+            <div class="gate-anim">
+              <div class="gate-post"></div>
+              <div class="gate-arm"></div>
             </div>
             <button id="btnOpenIn" class="btn btn-primary" onclick="sendCommand('OPEN_IN')">
               Mở cổng vào
             </button>
           </div>
-          <div class="barrier-item">
-            <div class="barrier-info">
-              <span class="barrier-name">Cổng Ra</span>
-              <span id="barrierOutStatus" class="pill pill-closed">ĐÓNG</span>
+
+          <!-- Cổng ra -->
+          <div id="barrierOutCard" class="barrier-card">
+            <div class="barrier-top">
+              <span class="barrier-title">Cổng Ra</span>
+              <span id="barrierOutStatus" class="state-chip chip-closed">ĐÓNG</span>
+            </div>
+            <div class="gate-anim">
+              <div class="gate-post"></div>
+              <div class="gate-arm"></div>
             </div>
             <button id="btnOpenOut" class="btn btn-success" onclick="sendCommand('OPEN_OUT')">
               Mở cổng ra
             </button>
           </div>
         </div>
+
         <div id="commandFeedback" class="command-feedback"></div>
 
-        <h3 class="lcd-title">Màn hình LCD 16×2 tại cổng</h3>
-        <div class="lcd-screen">
-          <div id="lcdLine1" class="lcd-line">NHA XE SAN SANG </div>
-          <div id="lcdLine2" class="lcd-line">MOI QUET THE... </div>
+        <!-- Màn hình LCD 16x2 -->
+        <div class="lcd-wrapper">
+          <div class="lcd-caption">Màn hình LCD 16×2 tại cổng</div>
+          <div class="lcd-bezel">
+            <span class="screw s-tl"></span>
+            <span class="screw s-tr"></span>
+            <span class="screw s-bl"></span>
+            <span class="screw s-br"></span>
+            <div class="lcd-screen">
+              <div id="lcdLine1" class="lcd-line">NHA XE SAN SANG </div>
+              <div id="lcdLine2" class="lcd-line">MOI QUET THE... </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Lịch sử sự kiện RFID & Cảnh báo -->
-    <section class="card">
+    <!-- Lịch sử quẹt thẻ -->
+    <section class="glass-card">
       <div class="table-header">
-        <h2 class="card-title">Lịch sử quẹt thẻ &amp; sự kiện</h2>
-        <button id="btnClearEvents" class="btn btn-outline-danger btn-sm">Xóa lịch sử</button>
+        <div>
+          <h2>Lịch sử quẹt thẻ RFID</h2>
+          <p class="table-sub" id="eventCountText">0 sự kiện gần nhất</p>
+        </div>
+        <div class="table-actions">
+          <div class="filter-group">
+            <button class="filter-btn active" data-filter="ALL">Tất cả</button>
+            <button class="filter-btn" data-filter="VAO">Vào</button>
+            <button class="filter-btn" data-filter="RA">Ra</button>
+            <button class="filter-btn" data-filter="TU_CHOI">Từ chối</button>
+          </div>
+          <button id="btnClearEvents" class="btn-outline-danger">Xóa lịch sử</button>
+        </div>
       </div>
+
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Thời gian</th>
               <th>Mã thẻ (UID)</th>
-              <th>Sự kiện</th>
+              <th>Trạng thái</th>
             </tr>
           </thead>
           <tbody id="eventsBody">
             <tr>
-              <td colspan="3" class="empty-row">Chưa có sự kiện nào</td>
+              <td colspan="3" class="empty-row">Chưa có lượt quẹt thẻ nào</td>
             </tr>
           </tbody>
         </table>

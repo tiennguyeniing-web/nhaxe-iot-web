@@ -1,38 +1,41 @@
 // ==================================================
 // CAU HINH FIREBASE REALTIME DATABASE
 // ==================================================
-// Dan link Firebase Realtime Database cua ban vao day truoc khi deploy len Vercel/GitHub Pages:
-// Vi du: "https://nhaxe-iot-default-rtdb.asia-southeast1.firebasedatabase.app"
 const DEFAULT_FIREBASE_URL = "https://nhaxe-iot-default-rtdb.asia-southeast1.firebasedatabase.app";
 const STORAGE_KEY = "nhaxe_firebase_url";
+
 let db = null;
 let lastUpdatedAt = 0;
+let allEvents = [];
+let currentFilter = "ALL";
 
 // DOM elements
 const connectionBadge = document.getElementById("connectionBadge");
+const connectionText = document.getElementById("connectionText");
 const rtcClock = document.getElementById("rtcClock");
 const configBanner = document.getElementById("configBanner");
-const alertBanner = document.getElementById("alertBanner");
-const alertText = document.getElementById("alertText");
 
 const statEmpty = document.getElementById("statEmpty");
 const statCars = document.getElementById("statCars");
 const statCards = document.getElementById("statCards");
-const statSecurity = document.getElementById("statSecurity");
+const statParkingText = document.getElementById("statParkingText");
+const capacityBar = document.getElementById("capacityBar");
 
 const slot1Card = document.getElementById("slot1Card");
-const slot1Icon = document.getElementById("slot1Icon");
 const slot1Status = document.getElementById("slot1Status");
 const slot2Card = document.getElementById("slot2Card");
-const slot2Icon = document.getElementById("slot2Icon");
 const slot2Status = document.getElementById("slot2Status");
 
+const barrierInCard = document.getElementById("barrierInCard");
+const barrierOutCard = document.getElementById("barrierOutCard");
 const barrierInStatus = document.getElementById("barrierInStatus");
 const barrierOutStatus = document.getElementById("barrierOutStatus");
 const commandFeedback = document.getElementById("commandFeedback");
+
 const lcdLine1 = document.getElementById("lcdLine1");
 const lcdLine2 = document.getElementById("lcdLine2");
 const eventsBody = document.getElementById("eventsBody");
+const eventCountText = document.getElementById("eventCountText");
 
 const settingsModal = document.getElementById("settingsModal");
 const firebaseUrlInput = document.getElementById("firebaseUrlInput");
@@ -75,29 +78,34 @@ function connectDatabase(databaseURL) {
   // 1. Lắng nghe trạng thái nhà xe realtime
   db.ref("nhaxe/status").on("value", (snapshot) => {
     const data = snapshot.val();
-    if (!data) return;
+    if (!data) {
+      setConnectionState(false, "Chờ ESP8266...");
+      return;
+    }
     renderStatus(data);
   });
 
-  // 2. Lắng nghe 30 sự kiện RFID & cảnh báo gần nhất
+  // 2. Lắng nghe 30 sự kiện RFID gần nhất (bỏ các sự kiện chui rào cũ nếu còn)
   db.ref("nhaxe/events")
     .limitToLast(30)
     .on("value", (snapshot) => {
       const list = [];
       snapshot.forEach((child) => {
-        list.push(child.val());
+        const val = child.val();
+        if (val && !(val.action || "").startsWith("CHUI_RAO")) {
+          list.push(val);
+        }
       });
-      renderEvents(list.reverse());
+      allEvents = list.reverse();
+      renderEvents();
     });
 
   // 3. Lắng nghe trạng thái lệnh mở cổng
   db.ref("nhaxe/command/action").on("value", (snapshot) => {
     const action = snapshot.val();
-    if (!action) {
-      if (commandFeedback.dataset.pending === "1") {
-        commandFeedback.textContent = "✓ ESP8266 đã nhận và thực thi lệnh mở cổng.";
-        commandFeedback.dataset.pending = "0";
-      }
+    if (!action && commandFeedback.dataset.pending === "1") {
+      commandFeedback.textContent = "✓ ESP8266 đã nhận và thực thi lệnh mở cổng.";
+      commandFeedback.dataset.pending = "0";
     }
   });
 }
@@ -111,75 +119,67 @@ function renderStatus(data) {
   checkOnlineStatus();
 
   // Đồng hồ RTC
-  if (data.time && data.time !== "RTC_ERROR") {
-    rtcClock.textContent = data.time;
-  } else {
-    rtcClock.textContent = "RTC lỗi";
-  }
+  rtcClock.textContent = (data.time && data.time !== "RTC_ERROR") ? data.time : "RTC lỗi";
 
   // Thống kê nhanh
-  const choTrong = data.cho_trong ?? 0;
+  const choTrong = Number(data.cho_trong ?? 0);
+  const soXe = Number(data.so_xe ?? 0);
+  const percent = Math.min(100, Math.max(0, (soXe / 2) * 100));
+
   statEmpty.textContent = `${choTrong} / 2`;
-  statCars.textContent = data.so_xe ?? 0;
+  statCars.textContent = soXe;
   statCards.textContent = data.so_the_hop_le ?? 0;
 
-  // Cảnh báo chui rào
-  const canhBao = data.canh_bao || "BINH_THUONG";
-  if (canhBao !== "BINH_THUONG") {
-    alertBanner.classList.remove("hidden");
-    alertText.textContent = formatCanhBao(canhBao);
-    statSecurity.textContent = "CẢNH BÁO!";
-    statSecurity.style.color = "#f87171";
+  capacityBar.style.width = `${percent}%`;
+  if (choTrong === 0) {
+    capacityBar.style.background = "linear-gradient(90deg, #ef4444, #f97316)";
+    statParkingText.textContent = "Bãi xe đã đầy";
   } else {
-    alertBanner.classList.add("hidden");
-    statSecurity.textContent = "Bình thường";
-    statSecurity.style.color = "#34d399";
+    capacityBar.style.background = "linear-gradient(90deg, #10b981, #3b82f6)";
+    statParkingText.textContent = `Còn ${choTrong} vị trí sẵn sàng`;
   }
 
-  // Slot 1 & Slot 2
-  updateSlotUI(slot1Card, slot1Icon, slot1Status, data.slot1 === "CO_XE");
-  updateSlotUI(slot2Card, slot2Icon, slot2Status, data.slot2 === "CO_XE");
+  // Slot P1 & P2
+  updateSlotUI(slot1Card, slot1Status, data.slot1 === "CO_XE");
+  updateSlotUI(slot2Card, slot2Status, data.slot2 === "CO_XE");
 
-  // Trạng thái Barie
-  updateBarrierUI(barrierInStatus, data.barie_vao === "MO");
-  updateBarrierUI(barrierOutStatus, data.barie_ra === "MO");
+  // Trạng thái Barie + hoạt ảnh thanh chắn
+  updateBarrierUI(barrierInCard, barrierInStatus, data.barie_vao === "MO");
+  updateBarrierUI(barrierOutCard, barrierOutStatus, data.barie_ra === "MO");
 
   // Màn hình LCD mô phỏng
   lcdLine1.textContent = (data.lcd1 || "").padEnd(16, " ");
   lcdLine2.textContent = (data.lcd2 || "").padEnd(16, " ");
 }
 
-function updateSlotUI(card, icon, label, occupied) {
-  if (occupied) {
-    card.classList.remove("slot-empty");
-    card.classList.add("slot-occupied");
-    icon.textContent = "🚗";
-    label.textContent = "CÓ XE";
-  } else {
-    card.classList.remove("slot-occupied");
-    card.classList.add("slot-empty");
-    icon.textContent = "🅿️";
-    label.textContent = "CÒN TRỐNG";
-  }
+function updateSlotUI(card, label, occupied) {
+  card.classList.toggle("is-busy", occupied);
+  card.classList.toggle("is-free", !occupied);
+  label.textContent = occupied ? "CÓ XE" : "CÒN TRỐNG";
 }
 
-function updateBarrierUI(el, isOpen) {
-  if (isOpen) {
-    el.textContent = "ĐANG MỞ";
-    el.className = "pill pill-open";
-  } else {
-    el.textContent = "ĐÓNG";
-    el.className = "pill pill-closed";
-  }
+function updateBarrierUI(card, chip, isOpen) {
+  card.classList.toggle("is-open", isOpen);
+  chip.textContent = isOpen ? "ĐANG MỞ" : "ĐÓNG";
+  chip.className = `state-chip ${isOpen ? "chip-open" : "chip-closed"}`;
 }
 
-function renderEvents(events) {
-  if (!events.length) {
-    eventsBody.innerHTML = '<tr><td colspan="3" class="empty-row">Chưa có sự kiện nào</td></tr>';
+function renderEvents() {
+  const filtered = allEvents.filter((ev) => {
+    const act = ev.action || "";
+    if (currentFilter === "ALL") return true;
+    if (currentFilter === "TU_CHOI") return act.startsWith("TU_CHOI");
+    return act === currentFilter;
+  });
+
+  eventCountText.textContent = `${filtered.length} sự kiện`;
+
+  if (!filtered.length) {
+    eventsBody.innerHTML = '<tr><td colspan="3" class="empty-row">Chưa có lượt quẹt thẻ nào</td></tr>';
     return;
   }
 
-  eventsBody.innerHTML = events
+  eventsBody.innerHTML = filtered
     .map((ev) => {
       const time = formatEventTime(ev);
       const uid = escapeHtml(ev.uid || "---");
@@ -201,15 +201,6 @@ function formatEventTime(ev) {
   return "---";
 }
 
-function formatCanhBao(code) {
-  switch (code) {
-    case "CHUI_RAO_P1": return "CẢNH BÁO: Phát hiện xe ở vị trí P1 chưa quẹt thẻ!";
-    case "CHUI_RAO_P2": return "CẢNH BÁO: Phát hiện xe ở vị trí P2 chưa quẹt thẻ!";
-    case "CHUI_RAO_P1_P2": return "CẢNH BÁO: Phát hiện xe ở cả P1 & P2 chưa quẹt thẻ!";
-    default: return `CẢNH BÁO: ${code}`;
-  }
-}
-
 function formatActionBadge(action) {
   const map = {
     VAO: ["Xe vào bãi", "tag-in"],
@@ -217,9 +208,6 @@ function formatActionBadge(action) {
     TU_CHOI_DAY: ["Từ chối: Bãi đã đầy", "tag-warn"],
     TU_CHOI_DA_VAO: ["Từ chối: Thẻ đã ở trong", "tag-warn"],
     TU_CHOI_CHUA_VAO: ["Từ chối: Thẻ chưa vào", "tag-warn"],
-    CHUI_RAO_P1: ["Chui rào vị trí P1", "tag-danger"],
-    CHUI_RAO_P2: ["Chui rào vị trí P2", "tag-danger"],
-    CHUI_RAO_P1_P2: ["Chui rào P1 & P2", "tag-danger"],
   };
   const [label, cls] = map[action] || [escapeHtml(action), "tag-warn"];
   return `<span class="event-tag ${cls}">${label}</span>`;
@@ -239,7 +227,7 @@ function escapeHtml(str) {
 
 async function sendCommand(action) {
   if (!db) {
-    alert("Vui lòng cấu hình Firebase Realtime Database URL trước (bấm nút ⚙️).");
+    alert("Vui lòng cấu hình Firebase Realtime Database URL trước.");
     return;
   }
 
@@ -259,10 +247,20 @@ async function sendCommand(action) {
   }
 }
 
-// Xóa lịch sử sự kiện
+// Bộ lọc bảng lịch sử
+document.querySelectorAll(".filter-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentFilter = btn.dataset.filter;
+    renderEvents();
+  });
+});
+
+// Xóa lịch sử
 document.getElementById("btnClearEvents").addEventListener("click", async () => {
   if (!db) return;
-  if (!confirm("Bạn có chắc muốn xóa toàn bộ lịch sử sự kiện?")) return;
+  if (!confirm("Bạn có chắc muốn xóa toàn bộ lịch sử quẹt thẻ?")) return;
   try {
     await db.ref("nhaxe/events").remove();
   } catch (err) {
@@ -271,12 +269,12 @@ document.getElementById("btnClearEvents").addEventListener("click", async () => 
 });
 
 // ==================================================
-// KIEM TRA TRANG THAI ONLINE / OFFLINE (MOI 3 GIAY)
+// TRANG THAI ONLINE / OFFLINE
 // ==================================================
 
 function setConnectionState(online, text) {
-  connectionBadge.textContent = `● ${text}`;
-  connectionBadge.className = `badge ${online ? "badge-online" : "badge-offline"}`;
+  connectionText.textContent = text;
+  connectionBadge.className = `status-pill ${online ? "pill-online" : "pill-offline"}`;
 }
 
 function checkOnlineStatus() {
@@ -318,5 +316,5 @@ document.getElementById("btnSaveSettings").addEventListener("click", () => {
   initFirebase();
 });
 
-// Khoi chay
+// Khởi chạy
 initFirebase();
