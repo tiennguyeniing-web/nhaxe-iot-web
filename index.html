@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nhà Xe Thông Minh IoT</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Firebase Compat SDK (chỉ cần Database URL) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <h1>🚗 Nhà Xe Thông Minh IoT</h1>
+        <p class="subtitle">Giám sát &amp; điều khiển từ xa qua Internet (Firebase Realtime)</p>
+      </div>
+      <div class="header-right">
+        <span id="connectionBadge" class="badge badge-offline">● Đang kết nối...</span>
+        <span id="rtcClock" class="clock">--:--:--</span>
+        <button id="btnSettings" class="btn btn-icon" title="Cấu hình Firebase URL">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Cảnh báo chưa cấu hình Firebase -->
+    <div id="configBanner" class="banner banner-info hidden">
+      <span>Chưa cấu hình link Firebase Realtime Database. Bấm nút <strong>⚙️</strong> ở góc trên để dán link Firebase của bạn.</span>
+    </div>
+
+    <!-- Cảnh báo xe chui rào -->
+    <div id="alertBanner" class="banner banner-danger hidden">
+      <span class="alert-icon">🚨</span>
+      <span id="alertText">PHÁT HIỆN XE CHUI RÀO!</span>
+    </div>
+
+    <!-- Thống kê nhanh -->
+    <section class="stats-grid">
+      <div class="card stat-card">
+        <div class="stat-label">Chỗ trống</div>
+        <div class="stat-value" id="statEmpty">-- / 2</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">Xe trong bãi</div>
+        <div class="stat-value" id="statCars">--</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">Thẻ hợp lệ</div>
+        <div class="stat-value" id="statCards">--</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">An ninh</div>
+        <div class="stat-value stat-small" id="statSecurity">--</div>
+      </div>
+    </section>
+
+    <!-- Khu vực chính: Sơ đồ bãi + Điều khiển & LCD -->
+    <section class="main-grid">
+      <!-- Sơ đồ bãi đỗ -->
+      <div class="card">
+        <h2 class="card-title">Sơ đồ bãi đỗ</h2>
+        <div class="slots-grid">
+          <div id="slot1Card" class="slot-box slot-empty">
+            <div class="slot-header">Vị trí P1</div>
+            <div class="slot-icon" id="slot1Icon">🅿️</div>
+            <div class="slot-status" id="slot1Status">Đang tải...</div>
+          </div>
+          <div id="slot2Card" class="slot-box slot-empty">
+            <div class="slot-header">Vị trí P2</div>
+            <div class="slot-icon" id="slot2Icon">🅿️</div>
+            <div class="slot-status" id="slot2Status">Đang tải...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Điều khiển Barie + Màn hình LCD -->
+      <div class="card">
+        <h2 class="card-title">Điều khiển Barie từ xa</h2>
+        <div class="barrier-grid">
+          <div class="barrier-item">
+            <div class="barrier-info">
+              <span class="barrier-name">Cổng Vào</span>
+              <span id="barrierInStatus" class="pill pill-closed">ĐÓNG</span>
+            </div>
+            <button id="btnOpenIn" class="btn btn-primary" onclick="sendCommand('OPEN_IN')">
+              Mở cổng vào
+            </button>
+          </div>
+          <div class="barrier-item">
+            <div class="barrier-info">
+              <span class="barrier-name">Cổng Ra</span>
+              <span id="barrierOutStatus" class="pill pill-closed">ĐÓNG</span>
+            </div>
+            <button id="btnOpenOut" class="btn btn-success" onclick="sendCommand('OPEN_OUT')">
+              Mở cổng ra
+            </button>
+          </div>
+        </div>
+        <div id="commandFeedback" class="command-feedback"></div>
+
+        <h3 class="lcd-title">Màn hình LCD 16×2 tại cổng</h3>
+        <div class="lcd-screen">
+          <div id="lcdLine1" class="lcd-line">NHA XE SAN SANG </div>
+          <div id="lcdLine2" class="lcd-line">MOI QUET THE... </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lịch sử sự kiện RFID & Cảnh báo -->
+    <section class="card">
+      <div class="table-header">
+        <h2 class="card-title">Lịch sử quẹt thẻ &amp; sự kiện</h2>
+        <button id="btnClearEvents" class="btn btn-outline-danger btn-sm">Xóa lịch sử</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Mã thẻ (UID)</th>
+              <th>Sự kiện</th>
+            </tr>
+          </thead>
+          <tbody id="eventsBody">
+            <tr>
+              <td colspan="3" class="empty-row">Chưa có sự kiện nào</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal cấu hình Firebase URL -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Cấu hình Firebase Realtime Database</h3>
+      <p class="modal-desc">
+        Dán đường dẫn Database URL từ Firebase Console (ví dụ:
+        <code>https://nhaxe-iot-default-rtdb.asia-southeast1.firebasedatabase.app</code>).
+      </p>
+      <input
+        type="url"
+        id="firebaseUrlInput"
+        class="input"
+        placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app"
+      />
+      <div class="modal-actions">
+        <button id="btnCancelSettings" class="btn btn-secondary">Hủy</button>
+        <button id="btnSaveSettings" class="btn btn-primary">Lưu &amp; Kết nối</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
