@@ -6,6 +6,7 @@ const STORAGE_KEY = "nhaxe_firebase_url";
 
 let db = null;
 let lastUpdatedAt = 0;
+let serverTimeOffset = 0;
 let allEvents = [];
 let currentFilter = "ALL";
 
@@ -74,6 +75,12 @@ function initFirebase() {
 function connectDatabase(databaseURL) {
   firebase.initializeApp({ databaseURL });
   db = firebase.database();
+
+  // Đồng bộ độ lệch đồng hồ giữa máy người dùng và server Firebase
+  db.ref(".info/serverTimeOffset").on("value", (snap) => {
+    serverTimeOffset = snap.val() || 0;
+    checkOnlineStatus();
+  });
 
   // 1. Lắng nghe trạng thái nhà xe realtime
   db.ref("nhaxe/status").on("value", (snapshot) => {
@@ -282,8 +289,9 @@ function checkOnlineStatus() {
     setConnectionState(false, "Chờ ESP8266...");
     return;
   }
-  const diffSec = (Date.now() - lastUpdatedAt) / 1000;
-  if (diffSec <= 12) {
+  const estimatedServerNow = Date.now() + serverTimeOffset;
+  const diffSec = (estimatedServerNow - lastUpdatedAt) / 1000;
+  if (diffSec <= 15) {
     setConnectionState(true, "Thiết bị Online");
   } else {
     setConnectionState(false, "Thiết bị Offline");
